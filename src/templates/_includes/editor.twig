@@ -14,13 +14,16 @@
  #   typeInstructions Instructions for the type input
  #   allowEmptyType   Show a hint that a blank type means "no schema" (default false)
  #   templateHint     Placeholder for template inputs
+ #   allowCollections Whether rows can loop over items (default: allowFieldSource)
+ #   collectionSections [{label, value}] sections a collection can list entries from; empty hides that option
+ #   itemFieldOptions Handles suggested for collection item rows
  #}
 
 {% macro editor(config) %}
     {% import _self as self %}
     {% set allowField = config.allowFieldSource ?? true %}
 
-    <div id="{{ config.id }}" class="schemy-editor" data-schemy-editor data-allow-field="{{ allowField ? 1 : 0 }}" data-type-suggestions="{{ (config.typeSuggestions ?? [])|json_encode }}">
+    <div id="{{ config.id }}" class="schemy-editor" data-schemy-editor data-allow-field="{{ allowField ? 1 : 0 }}" data-type-suggestions="{{ (config.typeSuggestions ?? [])|json_encode }}" data-item-fields="{{ (config.itemFieldOptions ?? [])|json_encode }}">
         <div class="field">
             <div class="heading">
                 <label for="{{ config.id }}-type">{{ config.typeLabel ?? 'Schema type'|t('schemy') }}</label>
@@ -39,7 +42,9 @@
             </div>
             <div class="instructions">
                 <p>
-                    {% if allowField %}
+                    {% if allowField and (config.allowCollections ?? true) %}
+                        {{ 'Map each property to a field, write a template, or loop over a collection of items (Matrix blocks, related entries, Table rows, child entries). Use dots for nested values (`address.streetAddress`). Repeat a property to output a list.'|t('schemy')|md(inlineOnly=true) }}
+                    {% elseif allowField %}
                         {{ 'Map each property to a field, or write a template. Use dots for nested values (`address.streetAddress`). Repeat a property to output a list.'|t('schemy')|md(inlineOnly=true) }}
                     {% else %}
                         {{ 'Values are Twig templates, e.g. `{{ siteName }}`. Use dots for nested values (`address.streetAddress`). Repeat a property to output a list.'|t('schemy')|md(inlineOnly=true) }}
@@ -71,9 +76,12 @@
 {% endmacro %}
 
 {% macro row(config, index, row) %}
+    {% import _self as self %}
     {% set allowField = config.allowFieldSource ?? true %}
+    {% set allowCollections = allowField and (config.allowCollections ?? true) %}
     {% set base = (config.propertiesName ?? 'properties') ~ '[' ~ index ~ ']' %}
     {% set source = allowField ? (row.source ?? 'field') : 'template' %}
+    {% set source = source == 'collection' and not allowCollections ? 'template' : source %}
     {% set value = row.value ?? '' %}
     {% set fieldOptions = config.fieldOptions ?? [] %}
 
@@ -87,6 +95,9 @@
                     <select name="{{ base }}[source]" aria-label="{{ 'Source'|t('schemy') }}" data-schemy-source>
                         <option value="field" {{ source == 'field' ? 'selected' }}>{{ 'Field'|t('schemy') }}</option>
                         <option value="template" {{ source == 'template' ? 'selected' }}>{{ 'Template'|t('schemy') }}</option>
+                        {% if allowCollections %}
+                            <option value="collection" {{ source == 'collection' ? 'selected' }}>{{ 'Collection'|t('schemy') }}</option>
+                        {% endif %}
                     </select>
                 </div>
             </td>
@@ -108,10 +119,157 @@
             {% else %}
                 <input type="hidden" name="{{ base }}[source]" value="template">
             {% endif %}
-            <input type="text" class="text fullwidth code" name="{{ base }}[template]" value="{{ source == 'template' ? value }}" placeholder="{{ config.templateHint ?? '{{ entry.summary }}' }}" aria-label="{{ 'Template'|t('schemy') }}" autocomplete="off" spellcheck="false" data-schemy-template {{ source == 'field' ? 'hidden' }}>
+            <input type="text" class="text fullwidth code" name="{{ base }}[template]" value="{{ source == 'template' ? value }}" placeholder="{{ config.templateHint ?? '{{ entry.summary }}' }}" aria-label="{{ 'Template'|t('schemy') }}" autocomplete="off" spellcheck="false" data-schemy-template {{ source != 'template' ? 'hidden' }}>
+            {% if allowCollections %}
+                {{ self.collection(config, base, source == 'collection' ? (row.collection ?? {}) : {}, source == 'collection') }}
+            {% endif %}
         </td>
         <td class="thin">
             <button type="button" class="delete icon" title="{{ 'Remove'|t('app') }}" aria-label="{{ 'Remove'|t('app') }}" data-schemy-remove></button>
+        </td>
+    </tr>
+{% endmacro %}
+
+{#
+ # The settings of a collection row: where the items come from, what each becomes, and the
+ # property rows evaluated against each item.
+ #}
+{% macro collection(config, base, c, visible) %}
+    {% import _self as self %}
+    {% set cbase = base ~ '[collection]' %}
+    {% set from = c.from ?? 'field' %}
+    {% set mode = c.mode ?? 'listItem' %}
+    {% set sections = config.collectionSections ?? [] %}
+    {% set knownSections = sections|column('value') %}
+    {% set allowSection = sections is not empty or from == 'section' %}
+
+    <div class="schemy-collection" data-schemy-collection {{ not visible ? 'hidden' }}>
+        <div class="schemy-collection-settings">
+            <div class="schemy-collection-setting">
+                <label>{{ 'Items from'|t('schemy') }}</label>
+                <div class="select">
+                    <select name="{{ cbase }}[from]" data-schemy-from>
+                        <option value="field" {{ from == 'field' ? 'selected' }}>{{ 'A field path'|t('schemy') }}</option>
+                        <option value="children" {{ from == 'children' ? 'selected' }}>{{ 'Child entries'|t('schemy') }}</option>
+                        <option value="descendants" {{ from == 'descendants' ? 'selected' }}>{{ 'Descendant entries'|t('schemy') }}</option>
+                        {% if allowSection %}
+                            <option value="section" {{ from == 'section' ? 'selected' }}>{{ 'Entries in a section'|t('schemy') }}</option>
+                        {% endif %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="schemy-collection-setting schemy-collection-wide" data-schemy-from-show="field">
+                <label>{{ 'Field path'|t('schemy') }}</label>
+                <input type="text" class="text fullwidth code" name="{{ cbase }}[path]" value="{{ c.path ?? '' }}" placeholder="contentBuilder[faqBlock].faqs" autocomplete="off" spellcheck="false">
+            </div>
+
+            {% if allowSection %}
+                <div class="schemy-collection-setting" data-schemy-from-show="section">
+                    <label>{{ 'Section'|t('schemy') }}</label>
+                    <div class="select">
+                        <select name="{{ cbase }}[section]">
+                            {% for option in sections %}
+                                <option value="{{ option.value }}" {{ (c.section ?? '') == option.value ? 'selected' }}>{{ option.label }}</option>
+                            {% endfor %}
+                            {% if (c.section ?? '') and (c.section ?? '') not in knownSections %}
+                                <option value="{{ c.section }}" selected>{{ 'A section you can’t view'|t('schemy') }}</option>
+                            {% endif %}
+                        </select>
+                    </div>
+                </div>
+                <div class="schemy-collection-setting" data-schemy-from-show="section">
+                    <label>{{ 'Entry types'|t('schemy') }}</label>
+                    <input type="text" class="text code" name="{{ cbase }}[entryTypes]" value="{{ (c.entryTypes ?? '')|replace({'|': ', '}) }}" placeholder="{{ 'All'|t('schemy') }}" size="16" autocomplete="off" spellcheck="false">
+                </div>
+                <div class="schemy-collection-setting" data-schemy-from-show="section">
+                    <label>{{ 'Order'|t('schemy') }}</label>
+                    <div class="select">
+                        <select name="{{ cbase }}[order]">
+                            {% for value, label in {
+                                'postDate desc': 'Newest first'|t('schemy'),
+                                'postDate asc': 'Oldest first'|t('schemy'),
+                                'title asc': 'Title'|t('schemy'),
+                                'dateUpdated desc': 'Recently updated'|t('schemy'),
+                                'default': 'Section order'|t('schemy'),
+                            } %}
+                                <option value="{{ value }}" {{ (c.order ?? 'postDate desc') == value ? 'selected' }}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+            {% endif %}
+
+            <div class="schemy-collection-setting">
+                <label>{{ 'Limit'|t('schemy') }}</label>
+                <input type="number" class="text" name="{{ cbase }}[limit]" value="{{ c.limit ?? '' }}" min="1" max="100" size="4" placeholder="100">
+            </div>
+        </div>
+
+        <div class="schemy-collection-settings">
+            <div class="schemy-collection-setting">
+                <label>{{ 'Each item becomes'|t('schemy') }}</label>
+                <div class="select">
+                    <select name="{{ cbase }}[mode]" data-schemy-item-mode>
+                        <option value="listItem" {{ mode == 'listItem' ? 'selected' }}>{{ 'A ListItem (position, name, url)'|t('schemy') }}</option>
+                        <option value="reference" {{ mode == 'reference' ? 'selected' }}>{{ 'A reference to its own page’s node'|t('schemy') }}</option>
+                        <option value="node" {{ mode == 'node' ? 'selected' }}>{{ 'A node of its own type'|t('schemy') }}</option>
+                        <option value="value" {{ mode == 'value' ? 'selected' }}>{{ 'A plain value'|t('schemy') }}</option>
+                    </select>
+                </div>
+            </div>
+            <div class="schemy-collection-setting" data-schemy-mode-show="node">
+                <label>{{ 'Item type'|t('schemy') }}</label>
+                <input type="text" class="text code" name="{{ cbase }}[type]" value="{{ c.type ?? '' }}" placeholder="Question" size="16" autocomplete="off" spellcheck="false" data-schemy-item-type>
+            </div>
+            <div class="schemy-collection-setting schemy-collection-check">
+                <label>
+                    <input type="checkbox" name="{{ cbase }}[numberOfItems]" value="1" {{ (c.numberOfItems ?? false) ? 'checked' }}>
+                    {{ 'Add `numberOfItems`'|t('schemy')|md(inlineOnly=true) }}
+                </label>
+            </div>
+        </div>
+
+        <div data-schemy-mode-hide="reference">
+            <p class="light schemy-collection-hint" data-schemy-mode-show="listItem">{{ 'Name and URL come from each item. Add rows to change them or add more.'|t('schemy') }}</p>
+            <p class="light schemy-collection-hint" data-schemy-mode-show="node">{{ 'These rows are read from each item. In templates, `item` is the item, `entry` the page and `loop.index` its position.'|t('schemy')|md(inlineOnly=true) }}</p>
+            <p class="light schemy-collection-hint" data-schemy-mode-show="value">{{ 'The first row supplies each value; without one, each item is used as it is.'|t('schemy') }}</p>
+            <table class="data fullwidth schemy-item-rows">
+                <tbody data-schemy-item-rows>
+                    {% for itemRow in c.rows ?? [] %}
+                        {{ self.itemRow(config, cbase, loop.index0, itemRow) }}
+                    {% endfor %}
+                </tbody>
+            </table>
+            <template data-schemy-item-row-template>{{ self.itemRow(config, cbase, '__ITEM__', {}) }}</template>
+            <button type="button" class="btn small add icon dashed" data-schemy-add-item>{{ 'Add an item property'|t('schemy') }}</button>
+        </div>
+        <p class="light schemy-collection-hint" data-schemy-mode-show="reference">{{ 'Outputs `{"@id": "<url>#main"}` for each item, pointing at the node Schemy outputs on that item’s own page.'|t('schemy')|md(inlineOnly=true) }}</p>
+    </div>
+{% endmacro %}
+
+{% macro itemRow(config, cbase, index, row) %}
+    {% set base = cbase ~ '[rows][' ~ index ~ ']' %}
+    {% set source = row.source ?? 'field' %}
+
+    <tr data-schemy-item-row>
+        <td class="schemy-col-property">
+            <input type="text" class="text fullwidth code" name="{{ base }}[property]" value="{{ row.property ?? '' }}" placeholder="{{ 'property'|t('schemy') }}" aria-label="{{ 'Item property'|t('schemy') }}" autocomplete="off" spellcheck="false" data-schemy-item-property>
+        </td>
+        <td class="schemy-col-source">
+            <div class="select">
+                <select name="{{ base }}[source]" aria-label="{{ 'Source'|t('schemy') }}" data-schemy-item-source>
+                    <option value="field" {{ source == 'field' ? 'selected' }}>{{ 'Item field'|t('schemy') }}</option>
+                    <option value="template" {{ source == 'template' ? 'selected' }}>{{ 'Template'|t('schemy') }}</option>
+                </select>
+            </div>
+        </td>
+        <td class="schemy-col-value">
+            <input type="text" class="text fullwidth code" name="{{ base }}[field]" value="{{ source == 'field' ? row.value ?? '' }}" placeholder="{{ 'field or column handle'|t('schemy') }}" aria-label="{{ 'Item field'|t('schemy') }}" autocomplete="off" spellcheck="false" data-schemy-item-field {{ source != 'field' ? 'hidden' }}>
+            <input type="text" class="text fullwidth code" name="{{ base }}[template]" value="{{ source == 'template' ? row.value ?? '' }}" placeholder="{{ config.templateHint ?? '{{ item.title }}' }}" aria-label="{{ 'Template'|t('schemy') }}" autocomplete="off" spellcheck="false" data-schemy-item-template {{ source != 'template' ? 'hidden' }}>
+        </td>
+        <td class="thin">
+            <button type="button" class="delete icon" title="{{ 'Remove'|t('app') }}" aria-label="{{ 'Remove'|t('app') }}" data-schemy-item-remove></button>
         </td>
     </tr>
 {% endmacro %}

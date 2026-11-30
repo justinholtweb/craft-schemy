@@ -26,6 +26,8 @@
         rows: properties,
         fieldOptions: fieldOptions,
         allowEmptyType: true,
+        collectionSections: collectionSections,
+        itemFieldOptions: itemFieldOptions,
     }) }}
 
     {% if entryTypeConfigs|length %}
@@ -52,6 +54,8 @@
                         typeName: 'entryTypes[' ~ et.uid ~ '][type]',
                         propertiesName: 'entryTypes[' ~ et.uid ~ '][properties]',
                         fieldOptions: config.fieldOptions,
+                        collectionSections: collectionSections,
+                        itemFieldOptions: itemFieldOptions,
                     }) }}
                 </div>
             </div>

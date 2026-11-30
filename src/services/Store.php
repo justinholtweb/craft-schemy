@@ -119,7 +119,7 @@ class Store extends Component
 
         return [
             'type' => (string)$row['type'] ?: self::DEFAULT_IDENTITY_TYPE,
-            'properties' => PropertyRows::normalize(self::decode($row['properties'])),
+            'properties' => PropertyRows::normalize(self::decode($row['properties']), false),
             'untrusted' => (bool)$row['untrusted'],
         ];
     }
@@ -134,7 +134,8 @@ class Store extends Component
 
         $this->upsert(self::IDENTITY, [
             'type' => $type,
-            'properties' => PropertyRows::normalize($properties),
+            // The identity is built from the site, so there's nothing to loop over
+            'properties' => PropertyRows::normalize($properties, false),
             'entryTypes' => null,
         ], $savedBy);
 
@@ -163,7 +164,7 @@ class Store extends Component
     {
         $previous = $this->rows()[$scope] ?? null;
 
-        $hasTwig = self::hasTwig($columns);
+        $hasTwig = self::needsTrust($columns);
 
         if ($savedBy === true) {
             // An explicit vouch: an admin ticking "Run these values as Twig", or a trusted import
@@ -181,10 +182,12 @@ class Store extends Component
     }
 
     /**
-     * Whether any value in the row could be Twig, whatever its source (a field handle could
-     * become a template once its source changes): its own properties and its entry types'.
+     * Whether the row holds anything that depends on who saved it: a value that could be Twig,
+     * whatever its source (a field handle could become a template once its source changes), in its
+     * own properties, its entry types' or their collections' item rows; or any collection, which
+     * reads only the page's own content and related elements' attributes unless an admin saved it.
      */
-    private static function hasTwig(array $row): bool
+    private static function needsTrust(array $row): bool
     {
         $rows = PropertyRows::normalize(self::decode($row['properties'] ?? null));
 
@@ -195,6 +198,12 @@ class Store extends Component
         }
 
         foreach ($rows as $propertyRow) {
+            if ($propertyRow['source'] === PropertyRows::SOURCE_COLLECTION) {
+                return true;
+            }
+        }
+
+        foreach (PropertyRows::flatten($rows) as $propertyRow) {
             if (str_contains($propertyRow['value'], '{')) {
                 return true;
             }

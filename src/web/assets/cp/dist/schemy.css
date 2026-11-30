@@ -21,6 +21,70 @@
   width: 100%;
 }
 
+.schemy-rows td.schemy-col-value {
+  vertical-align: top;
+}
+
+.schemy-collection {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 4px;
+  background: var(--gray-050, #f3f7fc);
+}
+
+.schemy-collection-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+}
+
+.schemy-collection-settings + .schemy-collection-settings {
+  margin-top: 8px;
+}
+
+.schemy-collection-setting > label {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.schemy-collection-wide {
+  flex: 1 1 220px;
+}
+
+.schemy-collection-check > label {
+  font-weight: normal;
+  font-size: inherit;
+  margin-bottom: 6px;
+}
+
+.schemy-collection-hint {
+  margin: 10px 0 6px;
+  font-size: 12px;
+}
+
+.schemy-item-rows {
+  background: var(--white, #fff);
+}
+
+.schemy-item-rows td {
+  vertical-align: middle;
+}
+
+.schemy-item-rows .schemy-col-property {
+  width: 34%;
+}
+
+.schemy-item-rows .schemy-col-source select {
+  min-width: 8.5em;
+}
+
+.schemy-collection [data-schemy-add-item] {
+  margin-top: 6px;
+}
+
 .schemy-editor [data-schemy-add] {
   margin-top: 8px;
 }

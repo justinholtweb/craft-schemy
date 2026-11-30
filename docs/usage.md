@@ -17,6 +17,10 @@ Add the **Schema (Schemy)** field to any field layout. It has three modes:
 - **Disable** outputs no main entity for this entry. The site identity and WebSite nodes still
   appear.
 
+Rows on the field can use the **Collection** source to loop over the entry's own fields and
+children (see [Collections](https://justinholt.com/plugins/craft-schemy/docs/configuration#collections)),
+but can't list a section's entries.
+
 ### Additional JSON-LD
 
 The collapsible *Additional JSON-LD* box takes a raw JSON object or array of objects, added to

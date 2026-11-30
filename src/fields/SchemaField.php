@@ -207,6 +207,7 @@ class SchemaField extends Field implements InputSchemaFieldInterface
             'editorType' => $editorType,
             'editorRows' => $editorRows,
             'fieldOptions' => $schema->fieldOptions([$element?->getFieldLayout()]),
+            'itemFieldOptions' => $schema->itemFieldOptions(),
             'allowTwig' => $this->allowTwig,
             'element' => $element,
             'typeNames' => SchemaTypes::names(),

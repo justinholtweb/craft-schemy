@@ -49,8 +49,15 @@ properties onto the inherited ones. A **different** type starts fresh. Disable d
 own node; identity, WebSite, breadcrumbs and extra JSON stay. `promos/slides.html` slide 4 describes
 this rule, so update it if the rule changes.
 
-Property rows are `{property, source: field|template, value}` (`helpers\PropertyRows::normalize()`),
-with dot paths for nested values and `@`-keys allowed. Field values are shaped by the property's
+Property rows are `{property, source: field|template|collection, value}` (`helpers\PropertyRows::normalize()`),
+with dot paths for nested values and `@`-keys allowed. Collection rows (5.3+) add a `collection`
+config (`from: field|children|descendants|section`, field `path` like `blocks[faqBlock].faqs`,
+item `mode: listItem|reference|node|value`, item `rows`), resolved in `Schema::applyCollection()`.
+Collections don't nest, the identity can't use them, the per-entry field can't query a section,
+a section query needs `viewEntries` and `viewPeerEntries` on that section unless unchanged
+(`Schema::deniedQuerySections()`). A non-admin saving any collection marks the row `untrusted`
+(`Store::needsTrust()`), and untrusted or Twig-off rows read only the page's own content plus
+children's and related elements' attributes (`Schema::isRestricted()`). Paths are capped at 4 steps. Field values are shaped by the property's
 kind in `helpers\SchemaTypes` (date, image, person, org, place, url, text). The type catalog is
 curated, about 35 types, and any other type name is still accepted.
 

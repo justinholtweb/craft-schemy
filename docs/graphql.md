@@ -69,3 +69,14 @@ mutation {
 
 When the type matches the inherited one, these rows layer onto the inherited properties. A
 different type starts fresh.
+
+Collection rows have `source: collection` and their settings in `collection`, a JSON string, in
+both the query and the input:
+
+```graphql
+properties: [{
+  property: "mainEntity"
+  source: collection
+  collection: "{\"from\":\"field\",\"path\":\"faqs\",\"mode\":\"node\",\"type\":\"Question\",\"rows\":[{\"property\":\"name\",\"source\":\"field\",\"value\":\"question\"}]}"
+}]
+```

@@ -1,5 +1,35 @@
 # Release Notes for Schemy
 
+## 5.3.1 - 2026-11-30
+
+### Added
+- A **Collection** source for property mappings, which builds a list from child content: Matrix
+  blocks (optionally of certain entry types), entries, users, assets or categories in relation
+  fields, Table rows, Checkboxes and Multi-select options, lines of plain text, child or
+  descendant entries, or live entries from a section. Field paths go through nested entries, e.g.
+  `contentBuilder[faqBlock].faqs`. Each item becomes a `ListItem`, a reference to its own page's
+  node, a node of its own type with its own property mappings, or a plain value, and the list can
+  add `numberOfItems`. Item templates get `item`, `entry` and `loop`.
+  ([#2](https://github.com/justinholtweb/craft-schemy/issues/2))
+- Collections work on the Schema field (except listing a section's entries), in
+  `schemy/schemas/export` and `import`, in GraphQL (`collection` on property rows, as JSON) and in
+  `schemy_section_schema_set`.
+
+### Changed
+- Listing a section's entries in a collection needs permission to view that section's entries,
+  including other people's. Without it, an existing collection can be kept unchanged, but not
+  added or changed.
+- Twig in collection item rows follows the same trust rules as other values on the section page.
+- Collections saved by someone who isn't an admin, or on an entry whose Schema field doesn't allow
+  Twig, read the page's own fields and nested entries, but only the title, URL, slug and dates of
+  child entries, related entries, users, assets and categories, until an admin ticks **Run these
+  values as Twig**.
+## 5.3.0 - 2026-11-30
+
+### Fixed
+- The 5.3.0 tag was made from 5.2.0's code by mistake, so it has none of the changes listed under
+  5.3.1. Update to 5.3.1.
+
 ## 5.2.0 - 2026-11-26
 
 ### Added
