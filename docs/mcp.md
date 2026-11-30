@@ -23,6 +23,10 @@ Write tools need the token's **Full access** scope, as with Craft's own write to
 `schemy_settings_set` changes project config, so it's hidden where `allowAdminChanges` is off;
 the section and identity tools work in every environment.
 
+`schemy_section_schema_set` accepts collection rows (`source: "collection"` with a `collection`
+object), described in the tool's input schema. Listing a section's entries needs permission to
+view them.
+
 The Schema field also describes its value to Craft's own entry tools, so an assistant that can
 edit an entry can set its schema mode, type and properties the same way it sets other fields.
 

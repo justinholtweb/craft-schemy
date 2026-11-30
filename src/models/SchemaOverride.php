@@ -24,7 +24,8 @@ class SchemaOverride extends Model
     public function __construct($config = [])
     {
         if (isset($config['properties']) && is_array($config['properties'])) {
-            $config['properties'] = PropertyRows::normalize($config['properties']);
+            // Entry authors can loop over the entry's own fields and children, not query a section
+            $config['properties'] = PropertyRows::normalize($config['properties'], allowSectionQuery: false);
         }
 
         if (!in_array($config['mode'] ?? null, [self::MODE_INHERIT, self::MODE_OVERRIDE, self::MODE_DISABLE], true)) {

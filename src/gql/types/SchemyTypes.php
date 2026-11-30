@@ -63,6 +63,7 @@ class SchemyTypes
             'values' => [
                 PropertyRows::SOURCE_FIELD => ['value' => PropertyRows::SOURCE_FIELD, 'description' => 'Read a field or element attribute by handle.'],
                 PropertyRows::SOURCE_TEMPLATE => ['value' => PropertyRows::SOURCE_TEMPLATE, 'description' => 'Render a template or use plain text.'],
+                PropertyRows::SOURCE_COLLECTION => ['value' => PropertyRows::SOURCE_COLLECTION, 'description' => 'Output a list built from a collection of items; see `collection`.'],
             ],
         ]));
     }
@@ -75,6 +76,11 @@ class SchemyTypes
                 'property' => Type::nonNull(Type::string()),
                 'source' => Type::nonNull(self::source()),
                 'value' => Type::string(),
+                'collection' => [
+                    'type' => Type::string(),
+                    'description' => 'For collection rows: the collection settings (from, path, mode, type, rows…), encoded as JSON.',
+                    'resolve' => fn(array $row) => isset($row['collection']) ? Schema::encode($row['collection'], false, false) : null,
+                ],
             ],
         ]));
     }
@@ -87,6 +93,10 @@ class SchemyTypes
                 'property' => Type::nonNull(Type::string()),
                 'source' => ['type' => self::source(), 'defaultValue' => PropertyRows::SOURCE_TEMPLATE],
                 'value' => Type::string(),
+                'collection' => [
+                    'type' => Type::string(),
+                    'description' => 'For collection rows: the collection settings as a JSON string. A field can’t list entries from a section.',
+                ],
             ],
         ]));
     }

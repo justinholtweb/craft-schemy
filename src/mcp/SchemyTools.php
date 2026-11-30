@@ -33,14 +33,45 @@ use Mcp\Schema\ToolAnnotations;
  */
 class SchemyTools
 {
+    private const ItemRowSchema = [
+        'type' => 'object',
+        'properties' => [
+            'property' => ['type' => 'string', 'description' => 'Property of each item’s node. Dot paths and @-keys are allowed.'],
+            'source' => ['type' => 'string', 'enum' => ['field', 'template'], 'description' => '`field` reads a handle from the item: a field or attribute (title, url, postDate…) of an element, a Table column handle, `label` or `value` of an option, `value` of a line of text. `template` renders Twig with `item`, `entry` (the page) and `loop.index`.'],
+            'value' => ['type' => 'string'],
+        ],
+        'required' => ['property', 'source', 'value'],
+        'additionalProperties' => false,
+    ];
+
+    private const CollectionSchema = [
+        'type' => 'object',
+        'description' => 'Required when source is `collection`: loops over items and outputs a list at the property.',
+        'properties' => [
+            'from' => ['type' => 'string', 'enum' => ['field', 'children', 'descendants', 'section'], 'description' => '`field` follows `path`; `children`/`descendants` are the entry’s structure children; `section` lists live entries from `section`.'],
+            'path' => ['type' => 'string', 'description' => 'For `field`: field handles separated by dots, each optionally filtered to nested entry types, e.g. `contentBuilder[faqBlock].faqs` (Matrix › Table) or `contentBuilder[jobOverview].jobs` (Matrix › Entries). Ends at elements, Table rows, Checkboxes/Multi-select options, or lines of plain text.'],
+            'section' => ['type' => 'string', 'description' => 'For `section`: the section UID. Needs permission to view its entries.'],
+            'entryTypes' => ['type' => 'string', 'description' => 'For `section`: entry type handles separated by `|`; empty for all.'],
+            'order' => ['type' => 'string', 'enum' => ['postDate desc', 'postDate asc', 'title asc', 'dateUpdated desc', 'default']],
+            'limit' => ['type' => ['integer', 'null'], 'minimum' => 1, 'maximum' => 100],
+            'mode' => ['type' => 'string', 'enum' => ['listItem', 'reference', 'node', 'value'], 'description' => '`listItem`: ListItem with position, name and url; `reference`: {"@id": "<item url>#main"}; `node`: a node of `type` built from `rows`; `value`: the first row’s value, or the item itself.'],
+            'type' => ['type' => 'string', 'description' => 'For `node`: the item type, e.g. Question.'],
+            'numberOfItems' => ['type' => 'boolean', 'description' => 'Also set numberOfItems next to the property.'],
+            'rows' => ['type' => 'array', 'items' => self::ItemRowSchema],
+        ],
+        'required' => ['from', 'mode'],
+        'additionalProperties' => false,
+    ];
+
     private const PropertyRowSchema = [
         'type' => 'object',
         'properties' => [
             'property' => ['type' => 'string', 'description' => 'schema.org property. Dot paths (address.streetAddress) and @-keys (address.@type) are allowed.'],
-            'source' => ['type' => 'string', 'enum' => ['field', 'template'], 'description' => '`field` reads a field handle or one of title, url, slug, postDate, dateCreated, dateUpdated, expiryDate, author. `template` renders a Twig object template such as {title}, or plain text.'],
-            'value' => ['type' => 'string'],
+            'source' => ['type' => 'string', 'enum' => ['field', 'template', 'collection'], 'description' => '`field` reads a field handle or one of title, url, slug, postDate, dateCreated, dateUpdated, expiryDate, author. `template` renders a Twig object template such as {title}, or plain text. `collection` outputs a list built from `collection`.'],
+            'value' => ['type' => 'string', 'description' => 'Empty for `collection`.'],
+            'collection' => self::CollectionSchema,
         ],
-        'required' => ['property', 'source', 'value'],
+        'required' => ['property', 'source'],
         'additionalProperties' => false,
     ];
 
@@ -116,7 +147,7 @@ class SchemyTools
      */
     #[McpTool(
         name: 'schemy_section_schema_set',
-        description: 'Sets the schema for a section, or for one entry type within it when entryTypeHandle is given. Replaces the type and property rows at that level; other entry type overrides are kept. An empty type clears the section’s schema, or removes the entry type’s override. Read schemy_sections_list first and pass back any rows you want to keep.',
+        description: 'Sets the schema for a section, or for one entry type within it when entryTypeHandle is given. Replaces the type and property rows at that level; other entry type overrides are kept. An empty type clears the section’s schema, or removes the entry type’s override. Read schemy_sections_list first and pass back any rows you want to keep. A `collection` row builds a list (ItemList elements, FAQ questions, people) from Matrix blocks, related entries, Table rows, options, child entries or a section’s entries.',
         annotations: new ToolAnnotations(destructiveHint: true, idempotentHint: true),
     )]
     #[RequiresPermission(Plugin::PERMISSION_EDIT_SECTIONS)]
@@ -153,6 +184,10 @@ class SchemyTools
         } else {
             $config['type'] = $cleanType;
             $config['properties'] = $properties;
+        }
+
+        if ($denied = $schema->deniedQuerySections($section, $config, $this->actor->user())) {
+            throw new ToolCallException('You can’t list entries from ' . implode(', ', array_map(fn(Section $s) => "`$s->handle`", $denied)) . ' without permission to view them.');
         }
 
         if (!$schema->saveSectionConfig($section, $config, $this->actor->user())) {

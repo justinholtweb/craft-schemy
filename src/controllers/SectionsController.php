@@ -102,11 +102,13 @@ class SectionsController extends Controller
         return $this->renderTemplate('schemy/sections/_edit', [
             'section' => $section,
             'untrusted' => $config['untrusted'],
-            'type' => $config['type'] ?? null,
-            'properties' => PropertyRows::normalize($config['properties'] ?? []),
+            'type' => $config['type'] ?: null,
+            'properties' => $config['properties'],
             'fieldOptions' => $schema->fieldOptions(array_map(fn($et) => $et->getFieldLayout(), $entryTypes)),
             'entryTypeConfigs' => $entryTypeConfigs,
             'typeNames' => SchemaTypes::names(),
+            'collectionSections' => $schema->collectionSectionOptions(static::currentUser()),
+            'itemFieldOptions' => $schema->itemFieldOptions(),
         ]);
     }
 
@@ -130,11 +132,20 @@ class SectionsController extends Controller
             $entryTypes[$entryType->uid] = $request->getBodyParam("entryTypes.{$entryType->uid}", []);
         }
 
-        $saved = Plugin::getInstance()->schema->saveSectionConfig($section, [
+        $config = [
             'type' => $request->getBodyParam('type', ''),
             'properties' => $request->getBodyParam('properties', []),
             'entryTypes' => $entryTypes,
-        ], self::vouch());
+        ];
+        $schema = Plugin::getInstance()->schema;
+
+        if ($denied = $schema->deniedQuerySections($section, $config, self::vouch())) {
+            return $this->asFailure(Craft::t('schemy', 'You can’t list entries from {sections}, because you don’t have permission to view them.', [
+                'sections' => implode(', ', array_map(fn(Section $s) => $s->name, $denied)),
+            ]));
+        }
+
+        $saved = $schema->saveSectionConfig($section, $config, self::vouch());
 
         if (!$saved) {
             return $this->asFailure(Craft::t('schemy', 'Couldn’t save schema settings.'));
